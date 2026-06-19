@@ -1,0 +1,191 @@
+{% extends 'base.html' %}
+{% load question_extras %}
+
+{% block title %}Вопрос {{ q_index|add:1 }} — {{ session.test.title }}{% endblock %}
+
+{% block content %}
+<div class="progress mb-4" style="height: 8px;">
+    <div class="progress-bar" style="width: {{ progress }}%"></div>
+</div>
+<p class="text-muted text-end">Вопрос {{ q_index|add:1 }} из {{ total }}</p>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        {% if q_index == 0 %}
+        <div class="alert alert-info">
+            <strong>Инструкция:</strong> Предположим, что после обучения вы сможете выполнять любую работу.
+            В каждой паре выберите тот вариант, который вам кажется более привлекательным.
+            Долго не задумывайтесь — отвечайте по первому впечатлению.
+        </div>
+        {% endif %}
+
+        <div class="mb-2">
+            <h4 class="card-title mb-1">Вопрос {{ q_index|add:1 }}.</h4>
+            <p class="card-text fs-5 mb-2">{{ question.text }}</p>
+            <p class="text-muted mb-0" id="questionHeader">Выберите, что вам ближе:</p>
+        </div>
+
+        {% if alternatives %}
+        <div class="mb-3" id="themeBlock" style="display:none;">
+            <div class="d-flex align-items-center gap-2">
+                <div style="flex:1; max-width: 300px;">
+                    <label for="themeSelect" class="form-label text-muted small mb-1">Тема:</label>
+                    <select class="form-select form-select-sm" id="themeSelect">
+                        {% for alt in alternatives %}
+                        <option value="{{ forloop.counter0 }}" {% if forloop.first %}selected{% endif %}>
+                            {{ alt.get_theme_display }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="mb-3">
+            <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" id="altBtn">
+                &#x21bb; Я не понял, мне трудно ответить. Изменить варианты ответов
+            </button>
+        </div>
+        {% endif %}
+
+        <form method="post" id="questionForm">
+            {% csrf_token %}
+            <input type="hidden" name="time_spent" id="timeSpent" value="0">
+            <input type="hidden" name="answer_type" id="answerType" value="option">
+            <input type="hidden" name="alternative_id" id="altId" value="">
+            <input type="hidden" name="alt_choice" id="altChoice" value="">
+            <input type="hidden" name="static_alt_display" id="staticAltDisplay" value="">
+
+            <div id="optionsBlock">
+                {% for option in question.options.all %}
+                <div class="border rounded p-3 mb-2 option-item"
+                     data-orig-text="{{ option.text }}"
+                     data-orig-value="{{ option.id }}">
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="option"
+                               value="{{ option.id }}" id="opt{{ option.id }}">
+                        <label class="form-check-label fw-semibold" for="opt{{ option.id }}">
+                            <span class="badge bg-secondary me-2">{{ forloop.counter|get_letter }}</span>
+                            <span class="option-text">{{ option.text }}</span>
+                        </label>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div id="customBlock" style="display:none;">
+                <hr class="my-4">
+                <h5 class="text-muted mb-3">Или напишите свой вариант</h5>
+                <div class="mb-3">
+                    <textarea name="custom_answer" class="form-control" rows="2" placeholder="Ваш ответ..." id="customAnswer"></textarea>
+                </div>
+            </div>
+
+            <div class="mt-4">
+                <button type="submit" class="btn btn-primary w-100">
+                    {% if q_index|add:1 == total %}Завершить{% else %}Далее &#8594;{% endif %}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+(function() {
+    var startTime = Date.now();
+    var form = document.getElementById('questionForm');
+    var hiddenInput = document.getElementById('timeSpent');
+    var answerType = document.getElementById('answerType');
+    var customAnswer = document.getElementById('customAnswer');
+    var altId = document.getElementById('altId');
+    var altChoice = document.getElementById('altChoice');
+    var staticAltDisplay = document.getElementById('staticAltDisplay');
+    var questionHeader = document.getElementById('questionHeader');
+    var optionsBlock = document.getElementById('optionsBlock');
+
+    form.addEventListener('submit', function() {
+        hiddenInput.value = Math.round((Date.now() - startTime) / 1000);
+        if (customAnswer.value.trim()) {
+            answerType.value = 'custom';
+        }
+    });
+
+    function getItems() {
+        return optionsBlock.querySelectorAll('.option-item');
+    }
+
+    function applyAlternative(alt) {
+        var items = getItems();
+        items[0].querySelector('.option-text').textContent = alt.a;
+        items[0].querySelector('.form-check-input').value = 'alt_a';
+        items[1].querySelector('.option-text').textContent = alt.b;
+        items[1].querySelector('.form-check-input').value = 'alt_b';
+        answerType.value = 'alternative';
+        altId.value = alt.id;
+        altChoice.value = '';
+        staticAltDisplay.value = alt.a + ' / ' + alt.b;
+    }
+
+    function restoreOriginal() {
+        var items = getItems();
+        for (var i = 0; i < items.length; i++) {
+            items[i].querySelector('.option-text').textContent = items[i].dataset.origText;
+            items[i].querySelector('.form-check-input').value = items[i].dataset.origValue;
+        }
+        answerType.value = 'option';
+        altId.value = '';
+        altChoice.value = '';
+        staticAltDisplay.value = '';
+    }
+
+    {% if alternatives %}
+    var altData = [
+        {% for alt in alternatives %}
+        { id: {{ alt.id }}, a: '{{ alt.text_a|escapejs }}', b: '{{ alt.text_b|escapejs }}', theme: '{{ alt.get_theme_display|escapejs }}' },
+        {% endfor %}
+    ];
+
+    var themeSelect = document.getElementById('themeSelect');
+    var themeBlock = document.getElementById('themeBlock');
+    var altBtn = document.getElementById('altBtn');
+    var usingAlt = false;
+    var currentThemeIdx = 0;
+
+    function showAlternative(idx) {
+        var alt = altData[idx];
+        if (!alt) return;
+        applyAlternative(alt);
+        themeSelect.value = idx;
+        currentThemeIdx = idx;
+    }
+
+    themeSelect.addEventListener('change', function() {
+        var idx = parseInt(this.value);
+        currentThemeIdx = idx;
+        showAlternative(idx);
+    });
+
+    if (altBtn) {
+        altBtn.addEventListener('click', function() {
+            if (!usingAlt) {
+                themeBlock.style.display = '';
+                usingAlt = true;
+                showAlternative(0);
+            } else {
+                var next = (currentThemeIdx + 1) % altData.length;
+                currentThemeIdx = next;
+                showAlternative(next);
+            }
+        });
+    }
+    {% endif %}
+
+    document.addEventListener('change', function(e) {
+        if (e.target && e.target.matches('input[name="option"]')) {
+            if (document.getElementById('answerType').value === 'alternative') {
+                document.getElementById('altChoice').value = e.target.value === 'alt_a' ? 'a' : 'b';
+            }
+        }
+    });
+})();
+</script>
+{% endblock %}

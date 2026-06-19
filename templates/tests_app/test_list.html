@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+
+{% block title %}Тесты — Mission Psy{% endblock %}
+
+{% block content %}
+<h1 class="mb-4">Доступные тесты</h1>
+<div class="row g-4">
+    {% for test in tests %}
+    <div class="col-md-6 col-lg-4">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title">{{ test.title }}</h5>
+                <p class="card-text text-muted">{{ test.description|truncatewords:30 }}</p>
+                <a href="{% url 'test_detail' test.slug %}" class="btn btn-outline-primary">Подробнее</a>
+                <a href="{% url 'test_start' test.slug %}" class="btn btn-success">Начать</a>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <p class="text-muted">Пока нет доступных тестов.</p>
+    {% endfor %}
+</div>
+{% endblock %}

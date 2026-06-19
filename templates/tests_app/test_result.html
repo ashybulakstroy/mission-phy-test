@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Результат — {{ session.test.title }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{% url 'test_list' %}">Тесты</a></li>
+        <li class="breadcrumb-item active">Результат</li>
+    </ol>
+</nav>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body text-center">
+        <h1 class="card-title mb-3">Тест завершён!</h1>
+        <p class="lead">Вы прошли тест «{{ session.test.title }}».</p>
+    </div>
+</div>
+
+{% if trait_data %}
+<div class="card shadow-sm mb-4">
+    <div class="card-header">
+        <h3 class="mb-0">Ваши склонности</h3>
+    </div>
+    <div class="card-body">
+        {% for item in trait_data %}
+        <div class="mb-3">
+            <div class="d-flex justify-content-between mb-1">
+                <strong>{{ item.trait.name }}</strong>
+                <span>{{ item.score }} из {{ item.max }}</span>
+            </div>
+            <div class="progress" style="height: 24px;">
+                <div class="progress-bar {% if forloop.first %}bg-success{% endif %}"
+                     role="progressbar"
+                     style="width: {{ item.pct }}%"
+                     aria-valuenow="{{ item.score }}"
+                     aria-valuemin="0"
+                     aria-valuemax="{{ item.max }}">
+                    {{ item.pct }}%
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+{% with top=trait_data|first %}
+<div class="card shadow-sm border-success">
+    <div class="card-header bg-success text-white">
+        <h3 class="mb-0">Рекомендации</h3>
+    </div>
+    <div class="card-body">
+        <h4 class="text-success">Ваш ведущий тип: {{ top.trait.name }}</h4>
+        <p>{{ top.rec.desc }}</p>
+        <p><strong>Рекомендуемые профессии:</strong></p>
+        <p>{{ top.rec.professions }}</p>
+
+        {% if trait_data|length > 1 %}
+        <hr>
+        <h5>Запасные варианты</h5>
+        {% for item in trait_data|slice:"1:" %}
+        <div class="mb-2">
+            <strong>{{ item.trait.name }}</strong> — {{ item.rec.desc }}
+            <br><small class="text-muted">{{ item.rec.professions }}</small>
+        </div>
+        {% endfor %}
+        {% endif %}
+    </div>
+</div>
+{% endwith %}
+
+{% else %}
+<div class="card shadow-sm">
+    <div class="card-body text-center">
+        <p class="text-muted">К сожалению, не удалось обработать результаты. Убедитесь, что вы ответили на все вопросы.</p>
+    </div>
+</div>
+{% endif %}
+
+<div class="mt-4">
+    <a href="{% url 'test_list' %}" class="btn btn-primary">К списку тестов</a>
+</div>
+{% endblock %}
